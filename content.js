@@ -17,6 +17,7 @@
   let savedDefaults = { ...DEFAULT_SETTINGS };
   let inlineDraft = { ...DEFAULT_SETTINGS };
   let inlineDirty = false;
+  let saveOnRequest = false;
   let toastEl = null;
   let toastTimer = null;
 
@@ -378,6 +379,10 @@
   }
 
   async function selectDropdownOption(toggleEl, optionText) {
+    // Prevent default navigation on Techloq's <a href="javascript:void(0)"> dropdown triggers
+    // so Chrome's MV3 CSP doesn't log a javascript: URL violation while Angular still opens the menu.
+    const preventJsHref = (e) => e.preventDefault();
+    toggleEl.addEventListener('click', preventJsHref, { once: true });
     toggleEl.click();
     const targetItem = await waitFor(() => {
       const items = document.querySelectorAll(
@@ -687,6 +692,13 @@
       commentInput.value = s.comment || '';
     }
 
+    const saveSeg = panel.querySelector('.tqr-save-seg');
+    if (saveSeg) {
+      saveSeg.querySelectorAll('.tqr-seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', (btn.dataset.value === 'on') === saveOnRequest);
+      });
+    }
+
     const autoSubmitEl = panel.querySelector('[data-input="autoSubmit"]');
     if (autoSubmitEl) {
       autoSubmitEl.checked = s.autoSubmit !== false;
@@ -779,9 +791,29 @@
           </div>
         </div>
 
-        <div class="tqr-ctrl">
-          <span class="tqr-lbl">Comment</span>
-          <input class="tqr-input tqr-comment-input" type="text" maxlength="500" placeholder="Optional reason" data-input="comment" aria-label="Comment" />
+        <div class="tqr-comment-row">
+          <div class="tqr-ctrl">
+            <span class="tqr-lbl">Comment</span>
+            <input class="tqr-input tqr-comment-input" type="text" maxlength="500" placeholder="Optional reason" data-input="comment" aria-label="Comment" />
+          </div>
+
+          <div class="tqr-ctrl tqr-save-ctrl">
+            <span class="tqr-lbl tqr-lbl-info">
+              <span>Save default</span>
+              <span class="tqr-info" tabindex="0" aria-label="Save these settings as your default for the next time you request">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span class="tqr-tip" role="tooltip">Save these settings as your default for the next time you request.</span>
+              </span>
+            </span>
+            <div class="tqr-seg tqr-save-seg" role="group" aria-label="Save these settings as default for next time">
+              <button type="button" class="tqr-seg-btn" data-value="off">Off</button>
+              <button type="button" class="tqr-seg-btn" data-value="on">On</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -800,12 +832,17 @@
       <button type="button" class="tqr-quick-btn">Quick request</button>
     `;
 
-    panel.querySelector('.tqr-quick-btn').addEventListener('click', () => {
+    panel.querySelector('.tqr-quick-btn').addEventListener('click', async () => {
       closeAllDropdowns();
+      if (saveOnRequest) {
+        savedDefaults = { ...savedDefaults, ...inlineDraft };
+        inlineDirty = false;
+        await chrome.storage.local.set({ settings: savedDefaults });
+      }
       runQuickRequest(inlineDraft);
     });
 
-    panel.querySelectorAll('.tqr-seg').forEach((group) => {
+    panel.querySelectorAll('.tqr-seg[data-field]').forEach((group) => {
       const field = group.dataset.field;
       group.querySelectorAll('.tqr-seg-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -813,6 +850,14 @@
           updateInlineDraft({ [field]: btn.dataset.value });
           syncInlinePanel(panel);
         });
+      });
+    });
+
+    panel.querySelectorAll('.tqr-save-seg .tqr-seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeAllDropdowns();
+        saveOnRequest = btn.dataset.value === 'on';
+        syncInlinePanel(panel);
       });
     });
 
@@ -921,13 +966,16 @@
     </svg>
   `;
 
-  const SAVE_ICON_SVG = `
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-      <polyline points="17 21 17 13 7 13 7 21"></polyline>
-      <polyline points="7 3 7 8 15 8"></polyline>
-    </svg>
-  `;
+  function getLocalFaviconUrl(rawUrl) {
+    try {
+      const url = new URL(chrome.runtime.getURL('/_favicon/'));
+      url.searchParams.set('pageUrl', rawUrl);
+      url.searchParams.set('size', '32');
+      return url.toString();
+    } catch {
+      return '';
+    }
+  }
 
   function buildCleanUrlHeader(rawUrl) {
     const { host, detail, shortened } = formatCleanUrl(rawUrl);
@@ -935,18 +983,32 @@
     header.className = 'tqr-card-header';
     header.innerHTML = `
       <div class="tqr-url-main">
-        <span class="tqr-url-dot" aria-hidden="true"></span>
+        <img class="tqr-favicon" width="16" height="16" alt="" />
+        <span class="tqr-url-dot tqr-hidden" aria-hidden="true"></span>
         <a class="tqr-url-link" rel="noreferrer" target="_self">
           <span class="tqr-url-host"></span><span class="tqr-url-detail"></span>
         </a>
         <div class="tqr-url-actions">
-          <button type="button" class="tqr-url-icon-btn" data-action="saveDefault" title="Save as default" aria-label="Save as default">${SAVE_ICON_SVG}</button>
           <button type="button" class="tqr-url-icon-btn" data-action="copy" title="Copy full URL" aria-label="Copy full URL">${COPY_ICON_SVG}</button>
           ${shortened ? `<button type="button" class="tqr-url-icon-btn tqr-url-expand-btn" data-action="expand" title="Show full URL" aria-label="Show full URL" aria-expanded="false">${CHEV_ICON_SVG}</button>` : ''}
         </div>
       </div>
       <div class="tqr-url-raw tqr-hidden"></div>
     `;
+
+    const favImg = header.querySelector('.tqr-favicon');
+    const dotFallback = header.querySelector('.tqr-url-dot');
+    const favUrl = getLocalFaviconUrl(rawUrl);
+    if (favUrl) {
+      favImg.src = favUrl;
+      favImg.addEventListener('error', () => {
+        favImg.classList.add('tqr-hidden');
+        dotFallback.classList.remove('tqr-hidden');
+      });
+    } else {
+      favImg.classList.add('tqr-hidden');
+      dotFallback.classList.remove('tqr-hidden');
+    }
 
     const link = header.querySelector('.tqr-url-link');
     if (isSafeHttpUrl(rawUrl)) {
@@ -958,21 +1020,6 @@
 
     const rawBox = header.querySelector('.tqr-url-raw');
     rawBox.textContent = rawUrl;
-
-    const saveBtn = header.querySelector('[data-action="saveDefault"]');
-    saveBtn.addEventListener('click', async () => {
-      savedDefaults = { ...savedDefaults, ...inlineDraft };
-      inlineDirty = false;
-      await chrome.storage.local.set({ settings: savedDefaults });
-      saveBtn.innerHTML = CHECK_ICON_SVG;
-      saveBtn.classList.add('copied');
-      saveBtn.title = 'Saved as default';
-      setTimeout(() => {
-        saveBtn.innerHTML = SAVE_ICON_SVG;
-        saveBtn.classList.remove('copied');
-        saveBtn.title = 'Save as default';
-      }, 1400);
-    });
 
     const copyBtn = header.querySelector('[data-action="copy"]');
     copyBtn.addEventListener('click', async () => {

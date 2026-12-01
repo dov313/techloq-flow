@@ -7,7 +7,8 @@
     "storage",
     "activeTab",
     "alarms",
-    "notifications"
+    "notifications",
+    "favicon"
   ],
   "background": {
     "service_worker": "background.js"
@@ -42,6 +43,16 @@
         "content.css"
       ],
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "_favicon/*"
+      ],
+      "matches": [
+        "https://filter.techloq.com/*"
+      ]
     }
   ]
 }
