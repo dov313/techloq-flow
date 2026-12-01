@@ -798,6 +798,10 @@
       </div>
 
       <button type="button" class="tqr-quick-btn">Quick request</button>
+
+      <div class="tqr-form-foot">
+        <button type="button" class="tqr-link-btn" data-action="saveDefaults">Save as defaults</button>
+      </div>
     `;
 
     panel.querySelector('.tqr-quick-btn').addEventListener('click', () => {
@@ -869,6 +873,19 @@
 
     panel.querySelector('[data-input="returnToBlockPage"]').addEventListener('change', (e) => {
       updateInlineDraft({ returnToBlockPage: e.target.checked });
+    });
+
+    const saveDefaultsBtn = panel.querySelector('[data-action="saveDefaults"]');
+    saveDefaultsBtn.addEventListener('click', async () => {
+      savedDefaults = { ...savedDefaults, ...inlineDraft };
+      inlineDirty = false;
+      await chrome.storage.local.set({ settings: savedDefaults });
+      saveDefaultsBtn.textContent = 'Saved as defaults';
+      saveDefaultsBtn.classList.add('saved');
+      setTimeout(() => {
+        saveDefaultsBtn.textContent = 'Save as defaults';
+        saveDefaultsBtn.classList.remove('saved');
+      }, 1600);
     });
 
     syncInlinePanel(panel);

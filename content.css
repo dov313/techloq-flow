@@ -452,6 +452,34 @@ img[src*="Filtering-plan_BP.png"],
   border-color: #006da3;
 }
 
+.tqr-form-foot {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.tqr-link-btn {
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+
+.tqr-link-btn:hover {
+  color: #007cb8;
+  text-decoration: underline;
+}
+
+.tqr-link-btn.saved {
+  color: #16a34a;
+  text-decoration: none;
+}
+
 /* Submitted State */
 .tqr-submitted {
   padding: 16px 18px;
