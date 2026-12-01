@@ -798,10 +798,6 @@
       </div>
 
       <button type="button" class="tqr-quick-btn">Quick request</button>
-
-      <div class="tqr-form-foot">
-        <button type="button" class="tqr-link-btn" data-action="saveDefaults">Save as defaults</button>
-      </div>
     `;
 
     panel.querySelector('.tqr-quick-btn').addEventListener('click', () => {
@@ -875,19 +871,6 @@
       updateInlineDraft({ returnToBlockPage: e.target.checked });
     });
 
-    const saveDefaultsBtn = panel.querySelector('[data-action="saveDefaults"]');
-    saveDefaultsBtn.addEventListener('click', async () => {
-      savedDefaults = { ...savedDefaults, ...inlineDraft };
-      inlineDirty = false;
-      await chrome.storage.local.set({ settings: savedDefaults });
-      saveDefaultsBtn.textContent = 'Saved as defaults';
-      saveDefaultsBtn.classList.add('saved');
-      setTimeout(() => {
-        saveDefaultsBtn.textContent = 'Save as defaults';
-        saveDefaultsBtn.classList.remove('saved');
-      }, 1600);
-    });
-
     syncInlinePanel(panel);
     return panel;
   }
@@ -938,6 +921,14 @@
     </svg>
   `;
 
+  const SAVE_ICON_SVG = `
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+      <polyline points="17 21 17 13 7 13 7 21"></polyline>
+      <polyline points="7 3 7 8 15 8"></polyline>
+    </svg>
+  `;
+
   function buildCleanUrlHeader(rawUrl) {
     const { host, detail, shortened } = formatCleanUrl(rawUrl);
     const header = document.createElement('div');
@@ -949,6 +940,7 @@
           <span class="tqr-url-host"></span><span class="tqr-url-detail"></span>
         </a>
         <div class="tqr-url-actions">
+          <button type="button" class="tqr-url-icon-btn" data-action="saveDefault" title="Save as default" aria-label="Save as default">${SAVE_ICON_SVG}</button>
           <button type="button" class="tqr-url-icon-btn" data-action="copy" title="Copy full URL" aria-label="Copy full URL">${COPY_ICON_SVG}</button>
           ${shortened ? `<button type="button" class="tqr-url-icon-btn tqr-url-expand-btn" data-action="expand" title="Show full URL" aria-label="Show full URL" aria-expanded="false">${CHEV_ICON_SVG}</button>` : ''}
         </div>
@@ -966,6 +958,21 @@
 
     const rawBox = header.querySelector('.tqr-url-raw');
     rawBox.textContent = rawUrl;
+
+    const saveBtn = header.querySelector('[data-action="saveDefault"]');
+    saveBtn.addEventListener('click', async () => {
+      savedDefaults = { ...savedDefaults, ...inlineDraft };
+      inlineDirty = false;
+      await chrome.storage.local.set({ settings: savedDefaults });
+      saveBtn.innerHTML = CHECK_ICON_SVG;
+      saveBtn.classList.add('copied');
+      saveBtn.title = 'Saved as default';
+      setTimeout(() => {
+        saveBtn.innerHTML = SAVE_ICON_SVG;
+        saveBtn.classList.remove('copied');
+        saveBtn.title = 'Save as default';
+      }, 1400);
+    });
 
     const copyBtn = header.querySelector('[data-action="copy"]');
     copyBtn.addEventListener('click', async () => {
