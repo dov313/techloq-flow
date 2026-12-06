@@ -161,7 +161,7 @@ img[src*="Filtering-plan_BP.png"],
 
 .tqr-seg {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   height: 36px;
   padding: 3px;
   border-radius: 5px;
@@ -171,6 +171,7 @@ img[src*="Filtering-plan_BP.png"],
 
 .tqr-seg-btn {
   height: 100%;
+  min-width: 0;
   padding: 0 6px;
   border: none;
   border-radius: 3px;
@@ -182,6 +183,8 @@ img[src*="Filtering-plan_BP.png"],
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
